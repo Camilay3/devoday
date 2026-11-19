@@ -1,8 +1,6 @@
 import { AppError } from '../utils/app.error.js';
 
-const buckets = new Map();
-
-function consume(key, windowMs, max) {
+function consume(buckets, key, windowMs, max) {
 	const now = Date.now();
 	const current = buckets.get(key);
 
@@ -25,13 +23,15 @@ function consume(key, windowMs, max) {
 }
 
 export function rateLimit({ windowMs, max, keyGenerators }) {
+	const buckets = new Map();
+
 	return (req, res, next) => {
 		const keys = keyGenerators
 			.map((keyGenerator) => keyGenerator(req))
 			.filter(Boolean)
 			.map((key) => `rate-limit:${key}`);
 
-		const results = keys.map((key) => consume(key, windowMs, max));
+		const results = keys.map((key) => consume(buckets, key, windowMs, max));
 		const blocked = results.find((result) => !result.allowed);
 
 		if (!blocked) return next();
